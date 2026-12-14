@@ -340,6 +340,21 @@ for p in an.peaks:
 # ------------------------------------------------------------------ 6. export
 st.header("6 · Export")
 html_doc = build_html(an, ss.frames, ss.ai, ss.summary_ai)
+if st.button("Prepare PDF report", help="The match report as a PDF: timeline, player table, peak spells with frames, "
+                                       "AI context and, if coded, contextualised running."):
+    with st.spinner("Building the PDF…"):
+        from pipeline import contextual as cx
+        from pipeline.pdf_report import build_match_pdf
+        efforts = labels = None
+        db = Path(os.environ.get("SSM_LABELS_DB", ROOT / "labels" / "labels.db"))
+        if "efforts" in ss and db.exists():
+            efforts = ss.efforts
+            labels = cx.load_labels(cx.open_db(db), ss.get("match_id", "match-1"), ss.get("coder", "coder-1"))
+        ss.match_pdf = build_match_pdf(an, ss.frames, ss.ai, ss.summary_ai, efforts, labels,
+                                       note="Synthetic demo data" if use_sample else "")
+        ss.match_pdf_key = ss.run_key
+if ss.get("match_pdf") and ss.get("match_pdf_key") == ss.get("run_key"):
+    st.download_button("Download PDF report", ss.match_pdf, "match_report.pdf", "application/pdf", type="primary")
 c1, c2, c3 = st.columns(3)
 c1.download_button("Download HTML report", html_doc, "match_report.html", "text/html")
 c2.download_button("Player summary CSV", an.summary.to_csv(index=False), "player_summary.csv", "text/csv")

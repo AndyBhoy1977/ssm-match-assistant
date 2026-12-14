@@ -1,6 +1,7 @@
 """Pull still frames from the match video with ffmpeg (bundled via imageio-ffmpeg)."""
 from __future__ import annotations
 
+import hashlib
 import re
 import subprocess
 from pathlib import Path
@@ -43,12 +44,16 @@ def window_frames(video: str | Path, peak: dict, out_dir: Path, n: int = 4,
         return []
     s0, s1, half = peak["start_sec"], peak["end_sec"], peak["half"]
     fracs = [0.1, 0.37, 0.63, 0.9] if n == 4 else [(i + 0.5) / n for i in range(n)]
+    st_ = Path(video).stat()
+    vid = hashlib.sha1(f"{Path(video).resolve()}|{st_.st_size}|{st_.st_mtime}".encode()).hexdigest()[:10]
     frames = []
     for i, f in enumerate(fracs):
         sec = s0 + f * (s1 - s0)
         vt = peak["video_start"] + f * (s1 - s0)
-        name = f"peak{peak['rank']}_{half}H_{int(sec)}s_{i + 1}.jpg"
-        p = extract_frame(video, vt, out_dir / name, width)
+        name = f"{vid}_{half}H_{sec:.1f}s_{width}.jpg"  # same video + moment -> same frame, reused
+        p = out_dir / name
+        if not (p.exists() and p.stat().st_size > 0):
+            p = extract_frame(video, vt, p, width)
         if p:
             frames.append({"path": p, "video_time": vt, "clock": MatchTimes.clock_label(half, sec)})
     return frames

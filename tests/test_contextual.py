@@ -59,3 +59,24 @@ def test_taxonomy_complete():
     names = cx.category_names(tax)
     assert len(names) == 13 and "Not visible" in names
     assert "CC BY-SA 4.0" in tax["_licence"]
+
+
+def test_players_per90_and_short_minutes():
+    from pipeline import players as pl
+    gps = make_gps(lambda p, s: np.full(len(s), 2.0), players=("A", "B"))
+    lineup = pd.DataFrame({"player": ["A", "B"], "position": ["CM", "CM"], "on_min": [0, 50], "off_min": [75, 75]})
+    an = analyse(gps, TIMES, Settings(window_s=60), lineup=lineup)
+    c = pl.comparison(an, ["A", "B"]).set_index("player")
+    # 2 m/s = 120 m/min = 10,800 m per 90, whoever plays how long
+    assert c.loc["A", "distance_p90"] == pytest.approx(10800, rel=0.01)
+    assert c.loc["B", "distance_p90"] == pytest.approx(10800, rel=0.01)
+    assert not c.loc["A", "short_minutes"] and c.loc["B", "short_minutes"]   # B plays 25 min
+    peaks = pl.player_peaks(an, "A", n=2)
+    assert len(peaks) == 2 and all(p["team_mpm"] == pytest.approx(120, rel=0.01) for p in peaks)
+
+
+def test_pdfs_build():
+    from pipeline import pdf_report
+    an = analyse(make_gps(two_efforts, players=("A", "B")), TIMES, Settings(window_s=60))
+    assert pdf_report.build_match_pdf(an)[:5] == b"%PDF-"
+    assert pdf_report.build_players_pdf(an, ["A", "B"])[:5] == b"%PDF-"

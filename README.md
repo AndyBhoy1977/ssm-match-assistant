@@ -94,6 +94,11 @@ Two extra pages in the sidebar label every high-intensity effort (≥ 5.5 m/s fo
 
 `pipeline/taxonomy.json` is adapted from CC BY-SA 4.0 papers and shared under the same licence; the code stays MIT. Code real matches on your own computer only.
 
+## Players and PDF reports
+
+- **Players page:** pick one player to see their per-90 numbers against the other players in their position, their intensity across the match, their own three most intense spells with video frames and, if coded, what their high-intensity running was for. Or pick 2-4 players to compare them side by side. Players with under 30 minutes are flagged, because per-90 numbers swing a lot over short spells.
+- **PDF reports:** *Prepare PDF report* on the main page (timeline, player table, peak spells with frames, AI context, contextualised running) and *Prepare PDF* on the Players page (one player or a comparison). Reports made from the sample match are marked "Synthetic demo data".
+
 ## Command line (no UI)
 
 ```bash
@@ -176,10 +181,14 @@ pipeline/
   ai.py                   prompts, API calls, dry run, .env loading
   report.py               timeline chart + HTML report
   contextual.py           effort detection, clips, labels, profiles, reliability
+  players.py              per-90 comparisons, player timelines, player peak spells
+  pdf_report.py           PDF match and player reports
   taxonomy.json           tactical-purpose categories (CC BY-SA 4.0)
 pages/
   2_Code_efforts.py       coding screen
   3_Profiles.py           contextualised profiles
+  4_Players.py            one player, or 2-4 side by side
+assets/ssm-logo.png       logo for the PDF cover
 tools/
   make_sample_data.py     all synthetic test data in one command
   make_sample_gps.py      synthetic 10 Hz GPS + lineup + tags
