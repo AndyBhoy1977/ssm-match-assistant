@@ -1,0 +1,9 @@
+sample_data/
+output/
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+.env
+.streamlit/secrets.toml
+course/frames/
+labels/
