@@ -17,7 +17,19 @@ The AI never does arithmetic on raw GPS data. It only receives the computed numb
 
 Built by [Soccer Science Mentor](https://soccersciencementor.com). MIT licensed: use it, change it, share it.
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/AndyBhoy1977/ssm-match-assistant?quickstart=1)
+
+## Run it in your browser (no installing)
+
+Click **Open in GitHub Codespaces** above, or on the repository page click **Code › Codespaces › Create codespace on main**. GitHub builds the app on its servers. The first time takes a few minutes while it installs everything and creates the sample match, and then the app opens in a browser tab. Switch on **Use sample data** and click **Run analysis**.
+
+- If the app tab doesn't open, click the **Ports** tab at the bottom and open port 8501.
+- A codespace stops by itself after about 30 minutes without use. Reopen it from **Code › Codespaces** and it starts again in seconds.
+- Personal GitHub accounts get a monthly allowance of free Codespaces hours. Stop or delete codespaces you're not using under github.com/codespaces.
+- Codespaces runs on GitHub's servers, so the same rule applies as for any hosted version: sample or made-up data only, no real player data.
+
 ## Setup
+
 
 You need Python 3.10 or newer. ffmpeg is bundled through `imageio-ffmpeg`, so there's nothing else to install.
 
