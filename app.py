@@ -318,6 +318,12 @@ for p in an.peaks:
                 col.image(str(f["path"]), caption=f["clock"], width="stretch")
         else:
             st.caption("No frames: add the video path and both video kick-off times.")
+        if fr and st.toggle("Show clip", key=f"clip_{p['rank']}", help="The most intense 60 s of this spell."):
+            from pipeline.video_pack import spell_clip
+            with st.spinner("Cutting the clip…"):
+                clip = spell_clip(an, video_path, p, WORK / "spell_clips", 60)
+            if clip:
+                st.video(str(clip))
         if p["events"]:
             st.markdown("**Analyst tags:** " + " · ".join(f"{e['clock']} {e['label']}" for e in p["events"]))
         r = ss.ai.get(p["rank"])
@@ -351,10 +357,32 @@ if st.button("Prepare PDF report", help="The match report as a PDF: timeline, pl
             efforts = ss.efforts
             labels = cx.load_labels(cx.open_db(db), ss.get("match_id", "match-1"), ss.get("coder", "coder-1"))
         ss.match_pdf = build_match_pdf(an, ss.frames, ss.ai, ss.summary_ai, efforts, labels,
-                                       note="Synthetic demo data" if use_sample else "")
+                                       note="Synthetic demo data" if use_sample else "",
+                                       accels=ss.get("accels"), decels=ss.get("decels"))
         ss.match_pdf_key = ss.run_key
 if ss.get("match_pdf") and ss.get("match_pdf_key") == ss.get("run_key"):
     st.download_button("Download PDF report", ss.match_pdf, "match_report.pdf", "application/pdf", type="primary")
+if video_ok and v1 and v2:
+    st.markdown("**Video**")
+    vc1, vc2 = st.columns([2, 3])
+    pack_len = vc1.selectbox("Clip per spell", [30, 60, 0], index=1,
+                             format_func=lambda x: f"Most intense {x} s" if x else "Whole spell (slow on long videos)")
+    b1, b2 = vc2.columns(2)
+    from pipeline import video_pack as vp
+    if b1.button("Prepare highlight reel", help="One MP4: a title card and the most intense 30 s of each spell."):
+        with st.spinner("Cutting and joining clips…"):
+            reel = vp.highlight_reel(an, video_path, WORK / f"highlights_{abs(hash(ss.run_key))}.mp4",
+                                     note="Synthetic demo data" if use_sample else "")
+            ss.reel = reel.read_bytes() if reel else None
+    if b2.button("Prepare video pack (ZIP)", help="report.html with a clip beside each spell, the clips and the reel."):
+        with st.spinner("Cutting clips and building the pack… this takes a while for long spells"):
+            ss.pack = vp.video_pack_zip(an, video_path, ss.frames, ss.ai, ss.summary_ai,
+                                        WORK / f"pack_{abs(hash(ss.run_key))}_{pack_len}", pack_len or None,
+                                        note="Synthetic demo data" if use_sample else "")
+    if ss.get("reel"):
+        st.download_button("Download highlight reel (MP4)", ss.reel, "highlights.mp4", "video/mp4")
+    if ss.get("pack"):
+        st.download_button("Download video pack (ZIP)", ss.pack, "match_video_pack.zip", "application/zip")
 c1, c2, c3 = st.columns(3)
 c1.download_button("Download HTML report", html_doc, "match_report.html", "text/html")
 c2.download_button("Player summary CSV", an.summary.to_csv(index=False), "player_summary.csv", "text/csv")

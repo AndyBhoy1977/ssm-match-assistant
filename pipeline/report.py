@@ -57,7 +57,10 @@ def _img(path: Path) -> str:
 
 
 def build_html(analysis, frames_by_peak: dict[int, list[dict]], ai_by_peak: dict[int, dict],
-               summary_ai: dict | None, title: str = "Match physical + video report") -> str:
+               summary_ai: dict | None, title: str = "Match physical + video report",
+               clips_by_peak: dict[int, str] | None = None) -> str:
+    """clips_by_peak: relative paths to spell clips, played next to each spell (used by the video pack)."""
+    clips_by_peak = clips_by_peak or {}
     st = analysis.settings
     fig_html = timeline_figure(analysis).to_html(full_html=False, include_plotlyjs=True)
     warn = "".join(f"<li>{html.escape(w)}</li>" for w in analysis.warnings)
@@ -98,6 +101,7 @@ def build_html(analysis, frames_by_peak: dict[int, list[dict]], ai_by_peak: dict
             <div><b>{p['team_hsr_m']}</b><span>team HSR m</span></div>
             <div><b>{p['team_sprints']}</b><span>sprint efforts</span></div>
           </div>
+          {f'<video controls preload="metadata" src="{html.escape(clips_by_peak[p["rank"]])}"></video>' if p["rank"] in clips_by_peak else ''}
           <div class="frames">{imgs}</div>
           <h3>Analyst tags</h3>{ev}
           {ai_html}
@@ -116,6 +120,7 @@ h1 span{{color:{GOLD}}} h2{{color:{GOLD};letter-spacing:.06em;margin-top:0}} h3,
 .warn{{border-color:{GOLD_HI}}} .warn li{{margin:4px 0}}
 .stats{{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:16px}} .stats div{{display:flex;flex-direction:column}}
 .stats b{{font-size:1.8em;color:{WHITE}}} .stats span{{color:{GREY};font-size:.85em}}
+video{{width:100%;border-radius:10px;margin-bottom:12px;background:#000}}
 .frames{{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}}
 figure{{margin:0}} figure img{{width:100%;border-radius:8px;display:block}} figcaption{{color:{GREY};font-size:.85em;margin-top:4px}}
 .pill{{display:inline-block;background:{GOLD};color:{BG};font-weight:800;padding:4px 12px;border-radius:99px}}

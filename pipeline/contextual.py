@@ -41,13 +41,16 @@ def effort_table(an, threshold: float | None = None, min_duration: float | None 
     grp = s["player"].astype(str) + "|" + s["half"].astype(str)
     run_id = ((above != above.shift()) | (grp != grp.shift()) | s["gap"]).cumsum()
     hi = s[above].assign(run=run_id[above])
+    hi = hi.assign(sprint_dist=np.where(hi["speed"] >= an.settings.sprint, hi["dist"], 0.0))
     e = hi.groupby("run").agg(
         player=("player", "first"), half=("half", "first"),
         start=("sec", "first"), end=("sec", "last"),
-        duration=("dt_eff", "sum"), distance=("dist", "sum"), peak_speed=("speed", "max"),
+        duration=("dt_eff", "sum"), distance=("dist", "sum"), sprint_m=("sprint_dist", "sum"),
+        peak_speed=("speed", "max"),
     ).reset_index(drop=True)
     e = e[e["duration"] >= mind].copy()
     e["distance"] = e["distance"].round(1)
+    e["sprint_m"] = e["sprint_m"].round(1)
     e["peak_speed"] = e["peak_speed"].round(2)
     e["clock"] = [MatchTimes.clock_label(h, t) for h, t in zip(e["half"], e["start"])]
     e["video_start"] = [an.times.video_time(h, t) for h, t in zip(e["half"], e["start"])]
@@ -57,8 +60,56 @@ def effort_table(an, threshold: float | None = None, min_duration: float | None 
         pos = dict(zip(an.lineup["player"].astype(str), an.lineup["position"].astype(str)))
     e["position"] = e["player"].map(pos).fillna("")
     e["effort_id"] = [f"{p}|{h}H|{t:.1f}" for p, h, t in zip(e["player"], e["half"], e["start"])]
-    cols = ["effort_id", "player", "position", "half", "clock", "start", "end", "duration",
-            "distance", "peak_speed", "video_start", "video_end"]
+    e["kind"] = "hsr"
+    cols = ["effort_id", "kind", "player", "position", "half", "clock", "start", "end", "duration",
+            "distance", "sprint_m", "peak_speed", "video_start", "video_end"]
+    return e.sort_values(["half", "start"])[cols].reset_index(drop=True)
+
+
+def event_table(an, kind: str, efforts: pd.DataFrame | None = None,
+                min_duration: float = 0.5, lead: float = 1.0, lag: float = 1.5) -> pd.DataFrame:
+    """Accelerations (kind='accel') or decelerations (kind='decel') above the analysis threshold,
+    each linked to the high-intensity run it starts (accel) or ends (decel), when there is one."""
+    s = an.samples
+    thr = an.settings.accel
+    mask = s["acc"] >= thr if kind == "accel" else s["acc"] <= -thr
+    grp = s["player"].astype(str) + "|" + s["half"].astype(str)
+    run_id = ((mask != mask.shift()) | (grp != grp.shift()) | s["gap"]).cumsum()
+    ev = s[mask].assign(run=run_id[mask], absacc=s.loc[mask, "acc"].abs())
+    e = ev.groupby("run").agg(
+        player=("player", "first"), half=("half", "first"), start=("sec", "first"), end=("sec", "last"),
+        duration=("dt_eff", "sum"), distance=("dist", "sum"), peak_acc=("absacc", "max"),
+        peak_speed=("speed", "max"),
+    ).reset_index(drop=True)
+    e = e[e["duration"] >= min_duration].copy()
+    e["distance"] = e["distance"].round(1)
+    e["peak_acc"] = e["peak_acc"].round(2)
+    e["peak_speed"] = e["peak_speed"].round(2)
+    e["clock"] = [MatchTimes.clock_label(h, t) for h, t in zip(e["half"], e["start"])]
+    e["video_start"] = [an.times.video_time(h, t) for h, t in zip(e["half"], e["start"])]
+    e["video_end"] = [an.times.video_time(h, t) for h, t in zip(e["half"], e["end"])]
+    pos = {}
+    if an.lineup is not None:
+        pos = dict(zip(an.lineup["player"].astype(str), an.lineup["position"].astype(str)))
+    e["position"] = e["player"].map(pos).fillna("")
+    tag = "acc" if kind == "accel" else "dec"
+    e["effort_id"] = [f"{tag}|{p}|{h}H|{t:.1f}" for p, h, t in zip(e["player"], e["half"], e["start"])]
+    e["kind"] = kind
+    e["linked_effort"] = ""
+    if efforts is not None and len(efforts):
+        for (p, h), g in e.groupby(["player", "half"]):
+            runs = efforts[(efforts["player"] == p) & (efforts["half"] == h)]
+            if runs.empty:
+                continue
+            for i, r in g.iterrows():
+                if kind == "accel":   # accelerating into, or during, a run
+                    m = runs[(r["start"] >= runs["start"] - lead) & (r["start"] <= runs["end"])]
+                else:                 # braking during, or just after, a run
+                    m = runs[(r["start"] >= runs["start"]) & (r["start"] <= runs["end"] + lag)]
+                if len(m):
+                    e.at[i, "linked_effort"] = m.iloc[0]["effort_id"]
+    cols = ["effort_id", "kind", "player", "position", "half", "clock", "start", "end", "duration",
+            "distance", "peak_acc", "peak_speed", "video_start", "video_end", "linked_effort"]
     return e.sort_values(["half", "start"])[cols].reset_index(drop=True)
 
 
@@ -267,3 +318,52 @@ def agreement(a: pd.DataFrame, b: pd.DataFrame) -> dict:
 def recode_sample(efforts: pd.DataFrame, share: float = 0.1, seed: int = 1) -> pd.DataFrame:
     """A fixed random sample of efforts to code a second time for reliability."""
     return efforts.sample(frac=share, random_state=seed).sort_values(["half", "start"])
+
+
+# ------------------------------------------------------------------ sprints, accels and decels in context
+MEASURES = {
+    "hsr_distance": "High-intensity distance (m)",
+    "sprint_distance": "Sprint distance (m)",
+    "hsr_efforts": "High-intensity efforts",
+    "accels": "Accelerations",
+    "decels": "Decelerations",
+}
+
+
+def labelled_events(events: pd.DataFrame, labels: pd.DataFrame) -> pd.DataFrame:
+    """Accels/decels with a category: their own label if coded, otherwise the label of the run they're
+    linked to ('inherited'). Events with neither are left out."""
+    own = labels.set_index("effort_id")["category"].to_dict()
+    df = events.copy()
+    df["category"] = df["effort_id"].map(own)
+    df["source"] = np.where(df["category"].notna(), "coded", "")
+    inh = df["category"].isna() & (df["linked_effort"] != "")
+    df.loc[inh, "category"] = df.loc[inh, "linked_effort"].map(own)
+    df.loc[inh & df["category"].notna(), "source"] = "inherited"
+    phase = {c["name"]: c["phase"] for c in load_taxonomy()["categories"]}
+    df["phase"] = df["category"].map(phase)
+    return df[df["category"].notna() & (df["category"] != "Not visible")]
+
+
+def measure_profile(measure: str, efforts: pd.DataFrame, labels: pd.DataFrame, summary: pd.DataFrame,
+                    accels: pd.DataFrame | None = None, decels: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Per player and category: the chosen measure in total and per 90.
+    hsr_distance / sprint_distance / hsr_efforts come from the coded runs;
+    accels / decels from their own labels or the run they're linked to."""
+    if measure in ("hsr_distance", "sprint_distance", "hsr_efforts"):
+        df = coded_efforts(efforts, labels)
+        col = {"hsr_distance": "distance", "sprint_distance": "sprint_m"}.get(measure)
+        df = df.assign(value=df[col] if col else 1.0, inherited=0)
+    else:
+        ev = accels if measure == "accels" else decels
+        if ev is None or ev.empty:
+            return pd.DataFrame(columns=["player", "position", "phase", "category", "value", "value_p90", "inherited"])
+        df = labelled_events(ev, labels)
+        df = df.assign(value=1.0, inherited=(df["source"] == "inherited").astype(int))
+    mins = summary.set_index("player")["minutes"]
+    p = (df.groupby(["player", "position", "phase", "category"])
+           .agg(value=("value", "sum"), inherited=("inherited", "sum")).reset_index())
+    p = p[p["value"] > 0]
+    p["value_p90"] = (p["value"] / p["player"].map(mins) * 90).round(1)
+    p["value"] = p["value"].round(1)
+    return p.sort_values(["player", "value"], ascending=[True, False]).reset_index(drop=True)

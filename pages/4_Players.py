@@ -102,6 +102,13 @@ if mode == "One player":
                 ic = st.columns(len(f))
                 for col, x in zip(ic, f):
                     col.image(str(x["path"]), caption=x["clock"], width="stretch")
+            if f and st.toggle("Show clip", key=f"pclip_{p}_{sp['half']}_{sp['start_sec']}",
+                               help="Their most intense 30 s of this spell."):
+                from pipeline.video_pack import spell_clip
+                with st.spinner("Cutting the clip…"):
+                    clip = spell_clip(an, ss.video_path, sp, WORK / "player_clips", 30)
+                if clip:
+                    st.video(str(clip))
             if sp["events"]:
                 st.caption("Analyst tags: " + " · ".join(f"{e['clock']} {e['label']}" for e in sp["events"]))
 
@@ -173,3 +180,13 @@ if st.button("Prepare PDF", help="A report of the player, or the comparison, wit
         ss.players_pdf_for = list(chosen)
 if ss.get("players_pdf") and ss.get("players_pdf_for") == list(chosen):
     st.download_button("Download PDF", ss.players_pdf, file_name="player_report.pdf", mime="application/pdf")
+if ss.get("video_path") and st.button("Prepare player highlight reel",
+                                      help="Each chosen player's top spells: a card and their most intense 30 s."):
+    from pipeline import video_pack as vp
+    with st.spinner("Cutting and joining clips…"):
+        spells = [sp for p in chosen for sp in pl.player_peaks(an, p)]
+        reel = vp.highlight_reel(an, ss.video_path, WORK / f"players_{'_'.join(c.replace(' ', '') for c in chosen)}.mp4",
+                                 peaks=spells, title=" vs ".join(chosen) if len(chosen) > 1 else chosen[0], note=note())
+        ss.players_reel, ss.players_reel_for = (reel.read_bytes() if reel else None), list(chosen)
+if ss.get("players_reel") and ss.get("players_reel_for") == list(chosen):
+    st.download_button("Download player reel (MP4)", ss.players_reel, "player_highlights.mp4", "video/mp4")

@@ -97,6 +97,8 @@ Two extra pages in the sidebar label every high-intensity effort (≥ 5.5 m/s fo
 ## Players and PDF reports
 
 - **Players page:** pick one player to see their per-90 numbers against the other players in their position, their intensity across the match, their own three most intense spells with video frames and, if coded, what their high-intensity running was for. Or pick 2-4 players to compare them side by side. Players with under 30 minutes are flagged, because per-90 numbers swing a lot over short spells.
+- **Sprints, accelerations and decelerations in context:** sprint distance is broken down by the tactical purpose of the runs it happens in. Accelerations and decelerations that start or end a coded run take its label automatically (about two thirds on the sample match); the rest can be coded on the same screen. The categories were defined for high-intensity running, so treat the accel/decel profiles as exploratory.
+- **Video with the reports:** a *Show clip* switch on every peak spell and player spell, a highlight reel MP4 (a title card and the most intense 30 s of each spell), and a video pack ZIP: report.html with a clip playing beside each spell, the clips and the reel.
 - **PDF reports:** *Prepare PDF report* on the main page (timeline, player table, peak spells with frames, AI context, contextualised running) and *Prepare PDF* on the Players page (one player or a comparison). Reports made from the sample match are marked "Synthetic demo data".
 
 ## Command line (no UI)
@@ -183,6 +185,7 @@ pipeline/
   contextual.py           effort detection, clips, labels, profiles, reliability
   players.py              per-90 comparisons, player timelines, player peak spells
   pdf_report.py           PDF match and player reports
+  video_pack.py           spell clips, highlight reels, video pack ZIP
   taxonomy.json           tactical-purpose categories (CC BY-SA 4.0)
 pages/
   2_Code_efforts.py       coding screen

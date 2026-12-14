@@ -80,3 +80,45 @@ def test_pdfs_build():
     an = analyse(make_gps(two_efforts, players=("A", "B")), TIMES, Settings(window_s=60))
     assert pdf_report.build_match_pdf(an)[:5] == b"%PDF-"
     assert pdf_report.build_players_pdf(an, ["A", "B"])[:5] == b"%PDF-"
+
+
+def test_sprint_distance_and_linked_accels(tmp_path):
+    def run(p, s):
+        v = np.full(len(s), 1.0)
+        m = s - 300
+        v[(m >= 100) & (m < 101)] = 4.0        # ramp up: accelerating into the run
+        v[(m >= 101) & (m < 104)] = 7.5        # 3 s run, all of it sprinting
+        v[(m >= 104) & (m < 105)] = 4.0        # braking out of it
+        return v
+    an = analyse(make_gps(run, players=("A",)), TIMES, Settings(window_s=60))
+    e = cx.effort_table(an)
+    assert len(e) == 1 and e.iloc[0]["sprint_m"] == pytest.approx(22.5, rel=0.05)
+    acc, dec = cx.event_table(an, "accel", e), cx.event_table(an, "decel", e)
+    assert (acc["linked_effort"] == e.iloc[0]["effort_id"]).any()
+    assert (dec["linked_effort"] == e.iloc[0]["effort_id"]).any()
+    con = cx.open_db(tmp_path / "l.db")
+    cx.save_label(con, "m", "a", e.iloc[0], "Run in behind/penetrate")
+    L = cx.load_labels(con, "m", "a")
+    summary = pd.DataFrame({"player": ["A"], "minutes": [60.0]})
+    sp = cx.measure_profile("sprint_distance", e, L, summary)
+    assert sp["value"].iloc[0] == pytest.approx(22.5, rel=0.05)
+    ac = cx.measure_profile("accels", e, L, summary, acc, dec)
+    assert ac["category"].iloc[0] == "Run in behind/penetrate" and ac["inherited"].iloc[0] >= 1
+
+
+def test_highlight_reel_and_clip(tmp_path):
+    from pipeline import video_pack as vp
+    from pipeline.frames import ffmpeg_exe
+    import subprocess
+    video = tmp_path / "v.mp4"   # 75 min, tiny and 1 fps: covers both halves of TIMES
+    subprocess.run([ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=1",
+                    "-t", "4500", "-pix_fmt", "yuv420p", str(video)], check=True)
+    an = analyse(make_gps(two_efforts, players=("A", "B")), TIMES, Settings(window_s=60, n_peaks=2))
+    clip = vp.spell_clip(an, video, an.peaks[0], tmp_path / "c", 20)
+    assert clip and clip.stat().st_size > 0
+    reel = vp.highlight_reel(an, video, tmp_path / "reel.mp4", length=20)
+    assert reel and reel.stat().st_size > 0
+    out = subprocess.run([ffmpeg_exe(), "-i", str(reel)], capture_output=True, text=True).stderr
+    h, m, s = out.split("Duration: ")[1].split(",")[0].split(":")
+    # intro 3 s + 2 x (card 2.5 s + 20 s) + outro 2.5 s = 50.5 s
+    assert float(h) * 3600 + float(m) * 60 + float(s) == pytest.approx(50.5, abs=0.6)

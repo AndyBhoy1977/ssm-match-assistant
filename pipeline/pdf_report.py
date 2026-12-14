@@ -89,13 +89,19 @@ def _table(df: pd.DataFrame, col_widths=None, highlight_first=False):
     return t
 
 
-def _fig_to_image(fig, width):
+def _fig_to_image(fig, width, max_height=400):
+    """Chart as an image `width` wide, shrunk if needed so it is never taller than max_height."""
     buf = io.BytesIO()
     fig.savefig(buf, format="png", dpi=200, facecolor=BG, bbox_inches="tight")
     plt.close(fig)
     buf.seek(0)
-    w, h = fig.get_size_inches()
-    return Image(buf, width=width, height=width * h / w)
+    from PIL import Image as PILImage
+    pw, ph = PILImage.open(buf).size
+    buf.seek(0)
+    height = width * ph / pw
+    if height > max_height:
+        width, height = width * max_height / height, max_height
+    return Image(buf, width=width, height=height)
 
 
 def _style_ax(ax):
@@ -233,9 +239,41 @@ def context_chart(prof: pd.DataFrame, width=CONTENT_W):
     return _fig_to_image(fig, width)
 
 
+def context_grid(efforts, labels, summary, accels=None, decels=None, width=CONTENT_W):
+    """2 x 2 small multiples: HSR distance, sprint distance, accels and decels per 90 by tactical purpose."""
+    from . import contextual as cx
+    measures = ["hsr_distance", "sprint_distance", "accels", "decels"]
+    profs = {m: cx.measure_profile(m, efforts, labels, summary, accels, decels) for m in measures}
+    players = sorted(set().union(*[set(p["player"]) for p in profs.values()]), reverse=True)  # first at top
+    cats = [c["name"] for c in cx.load_taxonomy()["categories"] if c["phase"] in ("In possession", "Out of possession", "Other")]
+    palette = [GOLD, GOLD_HI, "#8C7A4B", "#E8D9A8", "#6E5A2A", "#B08D3C", "#F2E6C2",
+               "#A3A3A3", "#6B6B6B", "#D4D4D4", "#4A4A4A", "#8A8A8A"]
+    colour = {c: palette[i % len(palette)] for i, c in enumerate(cats)}
+    fig, axes = plt.subplots(2, 2, figsize=(11, 0.22 * len(players) * 2 + 2.4), sharey=True)
+    for ax, m in zip(axes.flat, measures):
+        _style_ax(ax)
+        ax.grid(axis="x", color="#222", lw=0.6)
+        ax.grid(axis="y", visible=False)
+        piv = profs[m].pivot_table(index="player", columns="category", values="value_p90", aggfunc="sum",
+                                   fill_value=0).reindex(players, fill_value=0)
+        left = np.zeros(len(players))
+        for c in [c for c in cats if c in piv.columns]:
+            ax.barh(players, piv[c], left=left, color=colour[c], height=0.65)
+            left += piv[c].to_numpy()
+        ax.set_title(cx.MEASURES[m] + " per 90", color=WHITE, fontsize=9)
+        ax.tick_params(axis="y", labelsize=7)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=colour[c]) for c in cats]
+    leg = fig.legend(handles, cats, loc="lower center", ncol=6, frameon=False, fontsize=7)
+    for t in leg.get_texts():
+        t.set_color(WHITE)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    return _fig_to_image(fig, width)
+
+
 # ------------------------------------------------------------------ match report
 def build_match_pdf(an, frames_by_peak=None, ai_by_peak=None, summary_ai=None,
-                    efforts=None, labels=None, title="Match report", subtitle="", note="") -> bytes:
+                    efforts=None, labels=None, title="Match report", subtitle="", note="",
+                    accels=None, decels=None) -> bytes:
     frames_by_peak, ai_by_peak = frames_by_peak or {}, ai_by_peak or {}
     st = an.settings
     buf = io.BytesIO()
@@ -296,8 +334,10 @@ def build_match_pdf(an, frames_by_peak=None, ai_by_peak=None, summary_ai=None,
                 _p("Contextualised high-intensity running", "h2"),
                 _p(f"{len(labels)} of {len(efforts)} efforts coded"
                    + ("; profiles are incomplete" if len(labels) < len(efforts) else "") + ".", "grey"),
-                Spacer(1, 2 * mm), context_chart(prof, width=CONTENT_W * 0.9),
-                _p("Categories adapted from Ju et al. (2023), CC BY-SA 4.0.", "small")])]
+                Spacer(1, 2 * mm), context_grid(efforts, labels, an.summary, accels, decels, width=CONTENT_W * 0.92),
+                _p("Sprint distance comes from the coded runs. Accelerations and decelerations take their own label, "
+                   "or the label of the run they belong to; the categories were defined for high-intensity running, "
+                   "so treat those two as exploratory. Categories adapted from Ju et al. (2023), CC BY-SA 4.0.", "small")])]
     el += [Spacer(1, 6 * mm),
            _p("Numbers are calculated from the GPS file. AI text, where shown, is context for the practitioner's "
               "own review, not a conclusion. Differences between players reflect role, tactics and minutes, "

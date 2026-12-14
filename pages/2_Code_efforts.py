@@ -28,9 +28,10 @@ an = ss.analysis
 tax = cx.load_taxonomy()
 if ss.get("efforts_key") != ss.get("run_key"):
     ss.efforts = cx.effort_table(an)
+    ss.accels = cx.event_table(an, "accel", ss.efforts)
+    ss.decels = cx.event_table(an, "decel", ss.efforts)
     ss.efforts_key = ss.get("run_key")
     ss.cursor = 0
-E = ss.efforts
 con = cx.open_db(DB_PATH)
 
 # ------------------------------------------------------------------ sidebar
@@ -42,6 +43,13 @@ with st.sidebar:
     coder = st.text_input("Coder", ss.get("coder", "coder-1"),
                           help="Use a second name (e.g. andy-recode) to code a reliability sample.")
     ss.coder = coder
+    kind = st.radio("Code", ["High-intensity runs", "Accelerations", "Decelerations"],
+                    help="Accelerations and decelerations linked to a coded run take that run's label automatically.")
+    E = {"High-intensity runs": ss.efforts, "Accelerations": ss.accels, "Decelerations": ss.decels}[kind]
+    skip_linked = False
+    if kind != "High-intensity runs":
+        skip_linked = st.checkbox("Skip ones linked to a coded run", True,
+                                  help="They inherit the run's label. Untick to code them yourself anyway.")
     players = st.multiselect("Players", sorted(E["player"].unique()))
     recode = st.checkbox("Reliability sample only (10%)", help="Code these again later under a second coder name.")
     only_new = st.checkbox("Only efforts not yet coded", True)
@@ -63,10 +71,20 @@ if players:
     queue = queue[queue["player"].isin(players)]
 if only_new:
     queue = queue[~queue["effort_id"].isin(labels["effort_id"])]
+if skip_linked:
+    queue = queue[~queue["linked_effort"].isin(labels["effort_id"])]
 
-total = len(cx.recode_sample(E)) if recode else len(E)
-done = len(labels) if not recode else int(cx.recode_sample(E)["effort_id"].isin(labels["effort_id"]).sum())
-st.progress(min(1.0, done / max(total, 1)), text=f"{done} of {total} efforts coded by {coder}")
+pool = cx.recode_sample(E) if recode else E
+total = len(pool)
+done = int(pool["effort_id"].isin(labels["effort_id"]).sum())
+inherited = int(((~pool["effort_id"].isin(labels["effort_id"]))
+                 & pool.get("linked_effort", pd.Series("", index=pool.index)).isin(labels["effort_id"])).sum())
+st.progress(min(1.0, (done + inherited) / max(total, 1)),
+            text=f"{kind}: {done} coded" + (f" + {inherited} inherited from runs" if inherited else "")
+                 + f" of {total} by {coder}")
+if kind != "High-intensity runs":
+    st.caption("The categories were defined for high-intensity running. Using them for accelerations and "
+               "decelerations is an extension of the published framework, so treat those profiles as exploratory.")
 
 if queue.empty:
     st.success("Nothing left in this queue. See **Profiles** for the results.")
@@ -89,8 +107,17 @@ with right:
     st.subheader(f"{e['player']} · {e['position'] or '?'} · {e['clock']}")
     m = st.columns(3)
     m[0].metric("Duration", f"{e['duration']:.1f} s")
-    m[1].metric("Distance", f"{e['distance']:.0f} m")
-    m[2].metric("Peak", f"{e['peak_speed']:.1f} m/s")
+    if e["kind"] == "hsr":
+        m[1].metric("Distance", f"{e['distance']:.0f} m", f"{e['sprint_m']:.0f} m sprinting" if e["sprint_m"] else None,
+                    delta_color="off")
+        m[2].metric("Peak", f"{e['peak_speed']:.1f} m/s")
+    else:
+        m[1].metric("Peak " + ("accel" if e["kind"] == "accel" else "decel"), f"{e['peak_acc']:.1f} m/s²")
+        m[2].metric("Top speed", f"{e['peak_speed']:.1f} m/s")
+        if e["linked_effort"]:
+            lk = labels[labels["effort_id"] == e["linked_effort"]]
+            st.caption("Part of a high-intensity run" + (f", coded as **{lk['category'].iloc[0]}**." if len(lk) else
+                                                         " that isn't coded yet."))
 
     names = cx.category_names(tax)
     suggestion = ss.get("suggestions", {}).get(e["effort_id"], {})
