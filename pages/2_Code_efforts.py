@@ -108,12 +108,12 @@ with right:
     m = st.columns(3)
     m[0].metric("Duration", f"{e['duration']:.1f} s")
     if e["kind"] == "hsr":
-        m[1].metric("Distance", f"{e['distance']:.0f} m", f"{e['sprint_m']:.0f} m sprinting" if e["sprint_m"] else None,
+        m[1].metric("Distance (m)", f"{e['distance']:.0f}", f"{e['sprint_m']:.0f} m sprinting" if e["sprint_m"] else None,
                     delta_color="off")
-        m[2].metric("Peak", f"{e['peak_speed']:.1f} m/s")
+        m[2].metric("Peak (m/s)", f"{e['peak_speed']:.1f}")
     else:
-        m[1].metric("Peak " + ("accel" if e["kind"] == "accel" else "decel"), f"{e['peak_acc']:.1f} m/s²")
-        m[2].metric("Top speed", f"{e['peak_speed']:.1f} m/s")
+        m[1].metric(("Accel" if e["kind"] == "accel" else "Decel") + " (m/s²)", f"{e['peak_acc']:.1f}")
+        m[2].metric("Top speed (m/s)", f"{e['peak_speed']:.1f}")
         if e["linked_effort"]:
             lk = labels[labels["effort_id"] == e["linked_effort"]]
             st.caption("Part of a high-intensity run" + (f", coded as **{lk['category'].iloc[0]}**." if len(lk) else

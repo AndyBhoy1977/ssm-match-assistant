@@ -23,6 +23,9 @@ ss = st.session_state
 WORK = Path(tempfile.gettempdir()) / "ssm_match_assistant"
 DB_PATH = Path(os.environ.get("SSM_LABELS_DB", ROOT / "labels" / "labels.db"))
 COLOURS = ["#C9A24A", "#5B8DEF", "#E07A5F", "#81B29A", "#B388EB", "#F2CC8F"]
+CAT_COLOURS = ["#C9A24A", "#D9A520", "#8C7A4B", "#E8D9A8", "#6E5A2A", "#B08D3C", "#F2E6C2",
+               "#A3A3A3", "#6B6B6B", "#D4D4D4", "#4A4A4A", "#8A8A8A"]
+CAT_ORDER = [c["name"] for c in cx.load_taxonomy()["categories"] if c["phase"] != "Not coded"]
 DARK = dict(paper_bgcolor="#0A0A0A", plot_bgcolor="#0A0A0A", font_color="#FFFFFF")
 
 st.markdown("<h1>PLAYERS <span style='color:#C9A24A'>/</span> ONE PLAYER OR SIDE BY SIDE</h1>", unsafe_allow_html=True)
@@ -164,7 +167,8 @@ else:
             if len(prof):
                 st.markdown("#### What their high-intensity running was for")
                 fig = px.bar(prof, x="player", y="distance_p90", color="category",
-                             category_orders={"player": chosen})
+                             category_orders={"player": chosen, "category": CAT_ORDER},
+                             color_discrete_sequence=CAT_COLOURS)
                 fig.update_layout(**DARK, height=420, yaxis_title="High-intensity distance per 90 (m)",
                                   xaxis_title="", legend_title_text="")
                 st.plotly_chart(fig, width="stretch")
