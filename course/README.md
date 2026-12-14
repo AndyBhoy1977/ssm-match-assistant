@@ -18,7 +18,7 @@ Written for **football performance practitioners** (sport scientists, S&C coache
 | 07 | Adding the AI | The prompt, the rules, safe reply parsing | Keeping the AI inside your scope of practice | 60 min |
 | 08 | The full app | Open-ended exercises | Making it yours | open |
 
-There are 17 exercises, each followed by a **check** cell that tells you straight away whether your answer matches the reference. Every lesson starts from the reference answers to the earlier ones, so you can do them in any order and a mistake never carries forward.
+There are 15 checked exercises (plus open ones in lessons 07 and 08), each followed by a **check** cell that tells you straight away whether your answer matches the reference. Every lesson starts from the reference answers to the earlier ones, so you can do them in any order and a mistake never carries forward.
 
 ## Getting started
 
