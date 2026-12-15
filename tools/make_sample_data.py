@@ -10,6 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
+import make_sample_context  # noqa: E402
 import make_sample_gps  # noqa: E402
 import make_test_video  # noqa: E402
 
@@ -19,6 +20,7 @@ ap.add_argument("--no-video", action="store_true")
 a = ap.parse_args()
 out = Path(a.out)
 make_sample_gps.main(out)
+make_sample_context.main(out)
 if not a.no_video:
     print("Making test video (about a minute)...")
     make_test_video.main(out / "test_match.mp4")

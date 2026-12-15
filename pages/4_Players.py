@@ -77,8 +77,9 @@ def note() -> str:
 if mode == "One player":
     p = st.selectbox("Player", outfield)
     row = table.set_index("player").loc[p]
-    avg = pl.position_average(an, row["position"], exclude=p)
-    st.subheader(f"{p} · {row['position'] or '?'} · {row['minutes']:.0f} min")
+    avg, peers = pl.peer_average(an, p)
+    st.subheader(f"{p} · {row['position'] or '?'}" + (f" · {row['role']}" if row.get("role") else "")
+                 + f" · {row['minutes']:.0f} min")
     if row["short_minutes"]:
         st.warning(f"Under {pl.SHORT_MINUTES} minutes: treat per-90 numbers with care.")
     if row["data_flag"]:
@@ -87,10 +88,10 @@ if mode == "One player":
     for i, (c, lab, unit) in enumerate(pl.PER90):
         delta = None
         if avg is not None and avg[c]:
-            delta = f"{100 * (row[c] / avg[c] - 1):+.0f}% vs other {row['position']}s"
+            delta = f"{100 * (row[c] / avg[c] - 1):+.0f}% vs {peers}"
         cols[i % 5].metric(f"{lab} ({unit})", f"{row[c]:g}", delta, delta_color="off")
     if avg is None:
-        st.caption("No other player in this position with enough minutes to compare against.")
+        st.caption("No other player in this role or position with enough minutes to compare against.")
     st.plotly_chart(timeline_fig([p]), width="stretch")
 
     st.markdown("#### Their most intense spells")

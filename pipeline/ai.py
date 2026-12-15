@@ -90,6 +90,12 @@ def window_text(analysis, peak: dict, frames: list[dict]) -> str:
     if analysis.lineup is not None:
         pos = dict(zip(analysis.lineup["player"].astype(str), analysis.lineup["position"].astype(str)))
     ev = "\n".join(f"- {e['clock']}: {e['label']}" for e in peak["events"]) or "- none in or near this window"
+    ctx = getattr(analysis, "context", None)
+    ctx_line = "- not provided"
+    if ctx is not None:
+        from .context import describe_spell_context, spell_context
+        ctx_line = "- " + (describe_spell_context(spell_context(ctx, peak["half"], peak["start_sec"], peak["end_sec"]))
+                           or "not provided")
     dq = "\n".join(f"- {w}" for w in analysis.warnings) or "- none"
     fr = "\n".join(f"- Frame {i + 1}: match clock {f['clock']}" for i, f in enumerate(frames)) or "- no frames available"
     return f"""High-intensity window #{peak['rank']} (team peak {st.window_s // 60}-min window)
@@ -105,6 +111,9 @@ Players in window (highest m/min first):
 
 Analyst tags in or near window:
 {ev}
+
+Match context during the window (from the analyst export / event data, not inferred):
+{ctx_line}
 
 Data-quality warnings for this match:
 {dq}

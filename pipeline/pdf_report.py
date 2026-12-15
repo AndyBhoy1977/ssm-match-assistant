@@ -293,6 +293,47 @@ def build_match_pdf(an, frames_by_peak=None, ai_by_peak=None, summary_ai=None,
         el += [_p("Data quality", "h3")] + _bullets(an.warnings, "grey") + [Spacer(1, 4 * mm)]
     el += [_p("Team intensity across the match", "h3"), team_timeline_chart(an),
            _p("Shaded: the peak spells analysed in this report. Dotted: match average.", "small")]
+    from . import context as cxm
+    ctx = getattr(an, "context", None)
+    aft = cxm.peak_aftermath(an, 300, efforts, labels)
+    if len(aft):
+        cols_a = {"spell": "Peak spell", "spell_m_per_min": "Spell m/min", "next_window": "Next 5 min",
+                  "next_m_per_min": "Next m/min", "vs_spell_pct": "vs spell %", "vs_match_avg_pct": "vs match avg %"}
+        if "coded_actions_after" in aft:
+            cols_a["coded_actions_after"] = "Coded runs after"
+        el += [PageBreak(), _p("After the peaks", "h2"),
+               _p("Team intensity in the 5 minutes after each peak spell. High-intensity running typically dips "
+                  "after intense passages (Ju et al., 2022); the context and footage show why.", "grey"),
+               Spacer(1, 2 * mm), _table(aft[list(cols_a)].rename(columns=cols_a))]
+    if ctx is not None and (ctx.has_possession or ctx.has_formations or ctx.has_score):
+        el += [PageBreak(), _p("The match in context", "h2")]
+        info = ctx.info or {}
+        meta = " · ".join(x for x in [info.get("opponent"), info.get("venue"),
+                                       f"opposition: {info['level']}" if info.get("level") not in (None, "", "Unknown") else ""] if x)
+        if meta:
+            el.append(_p(meta, "grey"))
+        if ctx.sources:
+            el.append(_p("Context from: " + ", ".join(ctx.sources), "small"))
+        keep = ["share_of_time_pct", "m_per_min", "hsr_m_per_min", "sprint_m_per_min", "accels_per_10min"]
+        heads = {"share_of_time_pct": "% of time", "m_per_min": "m/min", "hsr_m_per_min": "HSR m/min",
+                 "sprint_m_per_min": "Sprint m/min", "accels_per_10min": "Accels /10 min"}
+        for by, title, ok in (("possession", "By possession", ctx.has_possession), ("phase", "By phase of play", ctx.has_phases),
+                              ("our_formation", "By our formation", ctx.has_formations),
+                              ("game_state", "By game state", ctx.has_score)):
+            if not ok:
+                continue
+            sp = cxm.context_split(an, ctx, by, "team")
+            if len(sp):
+                t = sp[[by] + keep].rename(columns={by: title.replace("By ", "").capitalize(), **heads})
+                el += [Spacer(1, 3 * mm), KeepTogether([_p(title + " (team, outfield)", "h3"), _table(t)])]
+        b = cxm.ball_in_play(an, ctx)
+        if b:
+            h = b["halves"]
+            el += [Spacer(1, 3 * mm), _p(f"Ball in play: {h[1]['ball_in_play_min']} min in the 1st half "
+                                         f"({h[1]['ball_in_play_pct']}%), {h[2]['ball_in_play_min']} min in the 2nd "
+                                         f"({h[2]['ball_in_play_pct']}%).", "grey")]
+        el.append(_p("Rates are per minute spent in each context, so a phase the team was rarely in isn't under-counted.",
+                     "small"))
 
     el += [PageBreak(), _p("Player summary (on-pitch time)", "h2")]
     cols = {"player": "Player", "position": "Pos", "minutes": "Min", "distance_m": "Distance (m)",
@@ -305,6 +346,10 @@ def build_match_pdf(an, frames_by_peak=None, ai_by_peak=None, summary_ai=None,
                  _p(f"Intensity rank #{p['rank']}  ·  team {p['team_mpm']} m/min "
                     f"({p['vs_match_avg_pct']:+.0f}% vs match average)  ·  team HSR {p['team_hsr_m']} m  ·  "
                     f"{p['team_sprints']} sprint efforts", "grey"), Spacer(1, 3 * mm)]
+        if ctx is not None:
+            line = cxm.describe_spell_context(cxm.spell_context(ctx, p["half"], p["start_sec"], p["end_sec"]))
+            if line:
+                block += [_p("Context: " + line, "grey"), Spacer(1, 2 * mm)]
         fr = _frames_row(frames_by_peak.get(p["rank"], []))
         if fr:
             block += [fr, Spacer(1, 2 * mm)]
@@ -367,8 +412,9 @@ def build_players_pdf(an, players: list[str], frames_by_player=None, title=None,
 
     for p in players:
         row = cmp[cmp["player"] == p].iloc[0]
-        avg = pl.position_average(an, row["position"], exclude=p)
-        el += [PageBreak(), _p(f"{p}  ·  {row['position'] or 'position unknown'}  ·  {row['minutes']:.0f} min", "h2")]
+        avg, peers = pl.peer_average(an, p)
+        el += [PageBreak(), _p(f"{p}  ·  {row['position'] or 'position unknown'}"
+                               + (f"  ·  {row['role']}" if row.get("role") else "") + f"  ·  {row['minutes']:.0f} min", "h2")]
         if row["short_minutes"]:
             el.append(_p(f"Under {pl.SHORT_MINUTES} minutes on the pitch: treat per-90 numbers with care.", "kicker"))
         if row["data_flag"]:
@@ -381,10 +427,10 @@ def build_players_pdf(an, players: list[str], frames_by_player=None, title=None,
                 lines.append([f"{lab} ({unit})", f"{v:g}", f"{avg[col]:g}", f"{diff:+.0f}%"])
             else:
                 lines.append([f"{lab} ({unit})", f"{v:g}", "-", "-"])
-        t = pd.DataFrame(lines, columns=["Metric", p, f"Other {row['position']}s (avg)", "Difference"])
+        t = pd.DataFrame(lines, columns=["Metric", p, f"{(peers or 'peers').capitalize()} (avg)", "Difference"])
         left = [_table(t, col_widths=[95, 60, 90, 60])]
         if avg is None:
-            left.append(_p("No other player in this position with enough minutes to compare against.", "small"))
+            left.append(_p("No other player in this role or position with enough minutes to compare against.", "small"))
         right = [players_timeline_chart(an, [p], width=CONTENT_W - 330)]
         el.append(Table([[left, right]], colWidths=[320, CONTENT_W - 320],
                         style=[("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))

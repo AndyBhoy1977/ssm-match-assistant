@@ -105,7 +105,10 @@ def load_lineup(src) -> pd.DataFrame | None:
     df.columns = [c.lower().strip() for c in df.columns]
     if "position" not in df:
         df["position"] = ""
-    return df[["player", "position", "on_min", "off_min"]]
+    if "role" not in df:
+        df["role"] = ""
+    df["role"] = df["role"].fillna("").astype(str)
+    return df[["player", "position", "role", "on_min", "off_min"]]
 
 
 def load_events(src) -> pd.DataFrame | None:

@@ -53,9 +53,12 @@ def ensure_sample_data() -> Path:
     """Create the synthetic test match once per server if it isn't there (first launch on the cloud)."""
     import make_sample_gps
     import make_test_video
+    import make_sample_context
     d = sample_folder()
     if not (d / "sample_gps_10hz.csv").exists():
         make_sample_gps.main(d)
+    if not (d / "sample_sportscode.xml").exists():
+        make_sample_context.main(d)
     if not (d / "test_match.mp4").exists():
         make_test_video.main(d / "test_match.mp4", light=True)
     return d
@@ -311,6 +314,21 @@ for p in an.peaks:
         m[3].metric("GPS clock", p["gps_clock_start"])
         m[4].metric("Video time", "-" if p["video_start"] is None else
                     f"{int(p['video_start'] // 3600)}:{int(p['video_start'] % 3600 // 60):02d}:{int(p['video_start'] % 60):02d}")
+        aft = ss.get("aftermath")
+        if aft is None or ss.get("aftermath_key") != ss.run_key:
+            from pipeline.context import peak_aftermath
+            ss.aftermath, ss.aftermath_key = peak_aftermath(an, 300), ss.run_key
+            aft = ss.aftermath
+        a_row = aft[aft["rank"] == p["rank"]] if len(aft) else aft
+        if len(a_row) and a_row.iloc[0]["next_m_per_min"] is not None:
+            r_ = a_row.iloc[0]
+            st.caption(f"Next 5 minutes ({r_['next_window']}): {r_['next_m_per_min']} m/min, "
+                       f"{r_['vs_spell_pct']:+.0f}% vs this spell, {r_['vs_match_avg_pct']:+.0f}% vs match average.")
+        if getattr(an, "context", None) is not None:
+            from pipeline.context import describe_spell_context, spell_context
+            line = describe_spell_context(spell_context(an.context, p["half"], p["start_sec"], p["end_sec"]))
+            if line:
+                st.caption("Context: " + line)
         fr = ss.frames.get(p["rank"], [])
         if fr:
             ic = st.columns(len(fr))

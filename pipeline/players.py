@@ -38,6 +38,10 @@ def per90_table(an) -> pd.DataFrame:
     s["accels_p90"] = (s["accels"] * f).round(1)
     s["decels_p90"] = (s["decels"] * f).round(1)
     s["short_minutes"] = s["minutes"] < SHORT_MINUTES
+    roles = {}
+    if an.lineup is not None and "role" in an.lineup:
+        roles = dict(zip(an.lineup["player"].astype(str), an.lineup["role"].fillna("").astype(str)))
+    s["role"] = s["player"].map(roles).fillna("")
     q = an.quality.set_index("player")["flag"]
     s["data_flag"] = s["player"].map(q).fillna("").str.strip(" |")
     return s
@@ -46,7 +50,7 @@ def per90_table(an) -> pd.DataFrame:
 def comparison(an, players: list[str]) -> pd.DataFrame:
     """Rows = the chosen players, in the order given, with per-90 metrics and flags."""
     t = per90_table(an).set_index("player")
-    cols = ["position", "minutes"] + [c for c, _, _ in PER90] + ["short_minutes", "data_flag"]
+    cols = ["position", "role", "minutes"] + [c for c, _, _ in PER90] + ["short_minutes", "data_flag"]
     return t.loc[[p for p in players if p in t.index], cols].reset_index()
 
 
@@ -59,6 +63,26 @@ def position_average(an, position: str, exclude: str | None = None) -> pd.Series
     if g.empty:
         return None
     return g[[c for c, _, _ in PER90]].mean().round(1)
+
+
+def peer_average(an, player: str) -> tuple[pd.Series | None, str]:
+    """Average of the player's peers: same specialised role if there are any with enough minutes,
+    otherwise same position. Returns (averages, label such as 'other Inverted full-backs')."""
+    t = per90_table(an)
+    me = t[t["player"] == player]
+    if me.empty:
+        return None, ""
+    me = me.iloc[0]
+    others = t[(t["player"] != player) & (~t["short_minutes"])]
+    cols = [c for c, _, _ in PER90]
+    if me["role"]:
+        g = others[others["role"] == me["role"]]
+        if len(g):
+            return g[cols].mean().round(1), f"other {me['role']}s"
+    g = others[others["position"] == me["position"]]
+    if len(g):
+        return g[cols].mean().round(1), f"other {me['position']}s"
+    return None, ""
 
 
 def _per_second(an, player: str, half: int) -> tuple[np.ndarray, np.ndarray]:

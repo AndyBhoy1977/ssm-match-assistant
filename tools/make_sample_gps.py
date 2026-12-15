@@ -64,6 +64,15 @@ LINEUP = {
     "Player 12": (60, FULL), "Player 13": (70, FULL), "Player 14": (80, FULL),
 }
 
+# Specialised roles (optional lineup column): finer than position
+ROLES = {
+    "Player 01": "Goalkeeper", "Player 02": "Overlapping full-back", "Player 03": "Ball-playing centre-back",
+    "Player 04": "Stopper centre-back", "Player 05": "Inverted full-back", "Player 06": "Holding midfielder",
+    "Player 07": "Box-to-box midfielder", "Player 08": "Advanced playmaker", "Player 09": "Inside forward",
+    "Player 10": "Target forward", "Player 11": "Touchline winger", "Player 12": "Inside forward",
+    "Player 13": "Pressing forward", "Player 14": "Box-to-box midfielder",
+}
+
 
 def clock_to_s(c: str) -> int:
     m, s = c.split(":")
@@ -175,7 +184,7 @@ def main(out: Path, seed: int = 7) -> None:
 
     pos = {n: p for n, p, *_ in SQUAD}
     pd.DataFrame([
-        {"player": n, "position": pos[n], "on_min": a, "off_min": round(b, 2)}
+        {"player": n, "position": pos[n], "role": ROLES[n], "on_min": a, "off_min": round(b, 2)}
         for n, (a, b) in LINEUP.items()
     ]).to_csv(out / "sample_lineup.csv", index=False)
 

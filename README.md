@@ -101,6 +101,29 @@ Two extra pages in the sidebar label every high-intensity effort (≥ 5.5 m/s fo
 - **Video with the reports:** a *Show clip* switch on every peak spell and player spell, a highlight reel MP4 (a title card and the most intense 30 s of each spell), and a video pack ZIP: report.html with a clip playing beside each spell, the clips and the reel.
 - **PDF reports:** *Prepare PDF report* on the main page (timeline, player table, peak spells with frames, AI context, contextualised running) and *Prepare PDF* on the Players page (one player or a comparison). Reports made from the sample match are marked "Synthetic demo data".
 
+## Match context (Context page)
+
+The numbers mean more once you know what the team was doing. The **Context** page adds whatever context you have, one layer at a time. Each layer is optional, and the sample match has all of them.
+
+**Where it comes from (pick what you have):**
+- **Sportscode / Hudl export (XML):** most practitioners have an analyst who codes the game. Export the timeline as XML; the app reads codes like *In possession*, *Out of possession*, *Ball out of play*, phase labels (build-up, high press, transitions...) and player-tagged actions. A mapping table lets you match your analyst's code names to the app's.
+- **Timeline CSV:** Start, End, Code (and optionally Player) in video time. Any tagging tool that exports a table works.
+- **Event data CSV:** if you have it (Opta, StatsBomb, Wyscout style), possession is worked out from the possession team on each event.
+- **None:** formations, goals and match details still work without any of the above. You type them into two small tables.
+
+**What you get:**
+- **Formation timeline:** your shape and the opposition's across the match, with intensity in each (the Formation Load idea; Bradley et al., 2011; Carling, 2011).
+- **Possession and phase of play:** team and player running per minute *spent* in possession, out of possession and in each phase, so a phase the team was rarely in isn't under-counted (Bradley & Ade, 2018).
+- **Match context:** game state (winning, drawing, losing), venue and opposition standard.
+- **After the peaks:** team intensity in the 5 minutes after each peak spell, against the spell and the match average. Runs usually drop off after intense passages (Ju et al., 2022); the context shows whether that was the ball going dead, the score or the shape.
+- **Specialised roles:** add a `role` column to the lineup (e.g. *Overlapping full-back*, *Inverted full-back*, *Target forward*). The Players page then compares a player with others in the same role first, then with their position (Ju et al., 2023).
+- **Technical actions within runs:** runs that end in an on-ball action coded by the analyst (a cross, a shot, a tackle) are flagged on the *Runs in context* tab.
+- **Ball in play:** effective playing time per half, and running per minute of ball in play.
+
+Once built, the context also appears on the main page's peak cards, in the AI prompt (labelled as coming from the analyst, not inferred) and in the PDF report (a context line per spell, an *After the peaks* page and a *The match in context* page). The aftermath line on the peak cards works even without any context.
+
+Note that the synthetic GPS doesn't slow down when the ball goes dead, so the sample's ball-in-play numbers show how the feature works, not what real data would say.
+
 ## Command line (no UI)
 
 ```bash
@@ -124,12 +147,12 @@ This writes `output/report.html`, `player_summary.csv`, `data_quality.csv`, `ai_
 
 ### Lineup CSV (recommended)
 ```
-player,position,on_min,off_min
-Player 01,GK,0,95.9
-Player 09,W,0,60
-Player 12,W,60,95.9
+player,position,role,on_min,off_min
+Player 01,GK,Goalkeeper,0,95.9
+Player 09,W,Inside forward,0,60
+Player 12,W,Inside forward,60,95.9
 ```
-Names must match the GPS file. Without a lineup, bench players wearing units are counted as playing. Goalkeepers (`GK`) are left out of team intensity by default.
+`role` is optional. Names must match the GPS file. Without a lineup, bench players wearing units are counted as playing. Goalkeepers (`GK`) are left out of team intensity by default.
 
 ### Analyst tags CSV (optional)
 ```
@@ -186,16 +209,19 @@ pipeline/
   players.py              per-90 comparisons, player timelines, player peak spells
   pdf_report.py           PDF match and player reports
   video_pack.py           spell clips, highlight reels, video pack ZIP
+  context.py              Sportscode/Hudl XML, timeline CSV and event data import; splits, ball in play, aftermath
   taxonomy.json           tactical-purpose categories (CC BY-SA 4.0)
 pages/
   2_Code_efforts.py       coding screen
   3_Profiles.py           contextualised profiles
   4_Players.py            one player, or 2-4 side by side
+  5_Context.py            formations, goals, analyst/event data, context splits
 assets/ssm-logo.png       logo for the PDF cover
 tools/
   make_sample_data.py     all synthetic test data in one command
   make_sample_gps.py      synthetic 10 Hz GPS + lineup + tags
   make_test_video.py      synthetic match video with on-screen clock
+  make_sample_context.py  sample Sportscode XML, timeline CSV, event data, formations, goals
 tests/                    pytest unit tests
 course/                   9-notebook course: build it yourself (see course/README.md)
 .streamlit/config.toml    SSM dark/gold theme, 2 GB upload limit
@@ -206,7 +232,6 @@ course/                   9-notebook course: build it yourself (see course/READM
 Issues and pull requests are welcome. Please add a test for any change to the metrics, and never commit real player data. Use the synthetic generator.
 
 ## Possible next steps
-- Import Sportscode/Hudl XML directly instead of a tags CSV
 - Send short clips to a model that accepts video, instead of stills
 - Per-player peak windows (e.g. "show me Player 05's top 3 sprints on video")
 - Compare with previous matches and with the player's own camp/season peaks
