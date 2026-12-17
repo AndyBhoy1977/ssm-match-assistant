@@ -137,7 +137,7 @@ cols = list(head.columns)
 c1, c2, c3, c4 = st.columns(4)
 time_col = c1.selectbox("Time column", cols, index=cols.index(g["time"]) if g["time"] in cols else 0)
 speed_col = c2.selectbox("Speed column", cols, index=cols.index(g["speed"]) if g["speed"] in cols else 0)
-pl_opts = ["(file name = player)"] + cols
+pl_opts = ["(one file per player: name from the export)"] + cols
 player_col = c3.selectbox("Player column", pl_opts,
                           index=pl_opts.index(g["player"]) if g["player"] in pl_opts else 0)
 speed_unit = c4.radio("Speed unit", ["m/s", "km/h"], horizontal=True,

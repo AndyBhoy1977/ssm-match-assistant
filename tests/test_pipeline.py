@@ -138,3 +138,29 @@ def test_clock_label():
 def test_parse_json_with_chatter():
     assert _parse_json('Sure!\n{"a": 1}\nThanks')["a"] == 1
     assert "raw" in _parse_json("no json here")
+
+
+def test_catapult_openfield_export(tmp_path):
+    """One file per athlete, metadata above the header, time of day only, a 'Player Load' column."""
+    from pipeline.loader import guess_columns, load_gps, read_csv_any
+    files = []
+    for name in ["Player A", "Player B"]:
+        rows = "\n".join(f"19:20:{s // 10:02d}.{s % 10},{s / 10},{3.0 + (s % 7) / 10},0.0,{s * 0.4},55.85,-4.2,0,0.1"
+                         for s in range(300))
+        f = tmp_path / f"{name.replace(' ', '_')}.csv"
+        f.write_text(f'# OpenField Export : Reference time : 10/01/2026 19:20:00\n# Athlete: "{name}"\n'
+                     "Timestamp,Seconds,Velocity,Acceleration,Odometer,Latitude,Longitude,Heart Rate,Player Load\n" + rows)
+        files.append((f.name, f))
+    cols = guess_columns(read_csv_any(files[0][1]))
+    assert cols == {"time": "Timestamp", "player": None, "speed": "Velocity"}
+    df = load_gps(files, cols["time"], cols["speed"], cols["player"])
+    assert sorted(df.player.unique()) == ["Player A", "Player B"]
+    assert str(df.t.min()) == "2026-01-10 19:20:00"
+    assert len(df) == 600
+
+
+def test_excel_serial_timestamps():
+    import pandas as pd
+    from pipeline.loader import parse_time
+    t = parse_time(pd.Series([46032.80555556, 46032.80555671]))
+    assert str(t.iloc[0])[:19] == "2026-01-10 19:20:00"

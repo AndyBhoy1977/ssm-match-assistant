@@ -101,6 +101,10 @@ Two extra pages in the sidebar label every high-intensity effort (≥ 5.5 m/s fo
 - **Video with the reports:** a *Show clip* switch on every peak spell and player spell, a highlight reel MP4 (a title card and the most intense 30 s of each spell), and a video pack ZIP: report.html with a clip playing beside each spell, the clips and the reel.
 - **PDF reports:** *Prepare PDF report* on the main page (timeline, player table, peak spells with frames, AI context, contextualised running) and *Prepare PDF* on the Players page (one player or a comparison). Reports made from the sample match are marked "Synthetic demo data".
 
+### Catapult (OpenField) exports
+
+Export the **raw 10 Hz sensor data** for each athlete from OpenField (one CSV per player), then upload all the files together. The app reads the athlete's name and the session date from the lines above the header, picks `Timestamp` and `Velocity` (m/s), and ignores `Player Load` when looking for the player column. `Excel Timestamp` works too. Summary exports (totals per period or drill) won't work: the app needs the second-by-second trace.
+
 ## Match context (Context page)
 
 The numbers mean more once you know what the team was doing. The **Context** page adds whatever context you have, one layer at a time. Each layer is optional, and the sample match has all of them.

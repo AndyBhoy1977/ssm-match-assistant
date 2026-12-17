@@ -4,7 +4,8 @@ Handles the usual mess in provider exports:
   - metadata lines above the header row
   - one long file with a player column, or one file per player (name taken from filename)
   - speed in m/s or km/h
-  - timestamps as datetimes, unix seconds/ms, or seconds from start
+  - timestamps as datetimes, unix seconds/ms, Excel serial days, time of day, or seconds from start
+  - Catapult OpenField exports: athlete name and date from the metadata lines, "Player Load" not mistaken for a name
 """
 from __future__ import annotations
 
@@ -41,6 +42,30 @@ def find_header_row(text: str, max_lines: int = 40) -> int:
     return 0
 
 
+def meta_player(text: str, max_lines: int = 40) -> str | None:
+    """Athlete name from the metadata lines above the header (Catapult OpenField and similar)."""
+    import re
+    for line in text.splitlines()[:max_lines]:
+        m = re.search(r'(?:athlete|player)(?: name)?\s*[:=,]\s*"?([^",]+?)"?\s*(?:,|$)', line, re.I)
+        if m and m.group(1).strip():
+            return m.group(1).strip()
+    return None
+
+
+def meta_date(text: str, max_lines: int = 40) -> pd.Timestamp | None:
+    """Session date from metadata lines, e.g. Catapult's '# OpenField Export : Reference time : 10/01/2026 19:20:00'."""
+    import re
+    for line in text.splitlines()[:max_lines]:
+        if "," in line and not line.lstrip().startswith("#"):
+            continue
+        m = re.search(r"(\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{4})", line)
+        if m:
+            d = pd.to_datetime(m.group(1), dayfirst="/" in m.group(1), errors="coerce")
+            if pd.notna(d):
+                return d.normalize()
+    return None
+
+
 def read_csv_any(src) -> pd.DataFrame:
     text = _read_text(src)
     skip = find_header_row(text)
@@ -53,7 +78,10 @@ def guess_columns(df: pd.DataFrame) -> dict[str, str | None]:
     for role, names in CANDIDATES.items():
         out[role] = next((low[n] for n in names if n in low), None)
         if out[role] is None:  # fuzzy fallback
-            out[role] = next((c for lc, c in low.items() if any(n in lc for n in names)), None)
+            ok = lambda lc, c: any(n in lc for n in names)
+            if role == "player":  # "Player Load" (Catapult) and other numeric columns are not names
+                ok = lambda lc, c: any(n in lc for n in names) and "load" not in lc and not pd.api.types.is_numeric_dtype(df[c])
+            out[role] = next((c for lc, c in low.items() if ok(lc, c)), None)
     return out
 
 
@@ -61,11 +89,15 @@ def parse_time(s: pd.Series) -> pd.Series:
     if pd.api.types.is_numeric_dtype(s):
         x = s.astype(float)
         med = np.nanmedian(x)
+        if 20000 < med < 80000 and np.nanmax(x) - np.nanmin(x) < 3:  # Excel serial days (Catapult "Excel Timestamp")
+            return (pd.Timestamp("1899-12-30") + pd.to_timedelta(x, unit="D")).dt.round("10ms")
         if med > 1e11:
             return pd.to_datetime(x, unit="ms")
         if med > 1e9:
             return pd.to_datetime(x, unit="s")
         return pd.Timestamp("2000-01-01") + pd.to_timedelta(x, unit="s")
+    if s.astype(str).str.match(r"^\s*\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?\s*$").mean() > 0.9:  # time of day, no date
+        return pd.to_datetime("2000-01-01 " + s.astype(str).str.strip(), errors="coerce")
     # Fast path: ISO dates (2026-01-10 19:35:00.1). Then UK day-first (10/01/2026 19:35).
     t = pd.to_datetime(s, errors="coerce", format="ISO8601")
     if t.isna().mean() > 0.5:
@@ -86,11 +118,19 @@ def load_gps(
     parts = []
     for name, src in files:
         df = read_csv_any(src)
-        player = df[player_col].astype(str) if player_col and player_col in df else Path(name).stem
+        if player_col and player_col in df:
+            player = df[player_col].astype(str)
+        else:  # one file per player: name from the export's metadata, else the filename
+            player = meta_player(_read_text(src)) or Path(name).stem
         speed = pd.to_numeric(df[speed_col], errors="coerce")
+        t = parse_time(df[time_col])
+        if t.notna().any() and (t.dropna().dt.normalize() == pd.Timestamp("2000-01-01")).all():
+            d = meta_date(_read_text(src))  # time of day only: take the date from the export header if it has one
+            if d is not None:
+                t = t - pd.Timestamp("2000-01-01") + d
         if speed_unit == "km/h":
             speed = speed / 3.6
-        parts.append(pd.DataFrame({"player": player, "t": parse_time(df[time_col]), "speed": speed}))
+        parts.append(pd.DataFrame({"player": player, "t": t, "speed": speed}))
     out = pd.concat(parts, ignore_index=True).dropna(subset=["t"])
     out = out.sort_values(["player", "t"]).drop_duplicates(["player", "t"]).reset_index(drop=True)
     out["player"] = out["player"].astype("category")
