@@ -1,0 +1,29 @@
+name: Question / how do I...?
+description: Stuck on setup, the course, or how to use a feature.
+title: "[Question] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before asking, have a quick look through [existing issues](../issues?q=is%3Aissue) in case someone has asked already.
+  - type: dropdown
+    id: about
+    attributes:
+      label: What is it about?
+      options:
+        - Getting the app running
+        - The course (which lesson?)
+        - Using a feature
+        - Using my own club's data
+        - Changing the code for my club
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What are you trying to do, and what have you tried so far?
+    validations:
+      required: true

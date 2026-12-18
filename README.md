@@ -128,6 +128,10 @@ Once built, the context also appears on the main page's peak cards, in the AI pr
 
 Note that the synthetic GPS doesn't slow down when the ball goes dead, so the sample's ball-in-play numbers show how the feature works, not what real data would say.
 
+## Getting help
+
+Open an issue on GitHub (**Issues → New issue**) and pick the form that fits: *My GPS export won't load*, *Bug report*, *Question* or *Feature idea*. Issues are public, so never attach real player data or club footage: paste the first lines of a file with names replaced, or reproduce the problem with the sample match.
+
 ## Command line (no UI)
 
 ```bash

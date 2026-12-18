@@ -1,0 +1,30 @@
+name: Feature idea
+description: Something you'd like the app to do, or something you've built and want to share.
+title: "[Idea] "
+labels: ["idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would it do, and how would it help your practice?
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: What data would it need?
+      description: e.g. GPS only, GPS + video, Sportscode codes, event data, wellness or RPE
+  - type: dropdown
+    id: build
+    attributes:
+      label: Would you like to build it yourself?
+      options:
+        - Yes, I'd like to have a go
+        - Maybe, with some pointers
+        - No, just suggesting
+  - type: textarea
+    id: built
+    attributes:
+      label: Already built something with the app?
+      description: Share a screenshot or a link to your fork. Sample or made-up data only, please.

@@ -1,0 +1,64 @@
+name: My GPS export won't load
+description: The app can't read my GPS file, or the numbers look wrong after loading it.
+title: "[GPS export] "
+labels: ["gps-export"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. Every new export format we fix helps the next practitioner using the same system.
+
+        **Please don't attach real player data.** Issues on this repo are public. Paste only the first 10 to 15 lines of the file, with player names replaced (Player 01, Player 02...).
+  - type: dropdown
+    id: system
+    attributes:
+      label: GPS system
+      options:
+        - Catapult (OpenField)
+        - STATSports (Apex / Sonra)
+        - GPEXE
+        - Polar
+        - Kinexon
+        - Other (say below)
+    validations:
+      required: true
+  - type: input
+    id: system_other
+    attributes:
+      label: Software version or export type
+      description: e.g. OpenField 3.x raw sensor export, Sonra 10 Hz CSV, "drill summary"
+  - type: dropdown
+    id: layout
+    attributes:
+      label: How is the data split?
+      options:
+        - One file per player
+        - One file with all players (a player column)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: head
+    attributes:
+      label: First 10–15 lines of the file (names removed)
+      description: Include any lines above the column headers. Open the CSV in a text editor, not Excel, so nothing gets reformatted.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The error message, or what looked wrong (e.g. all players merged into one, distances far too high, wrong date).
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where were you running the app?
+      options:
+        - On my own laptop
+        - GitHub Codespaces
+        - The live demo (Streamlit Cloud)
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Try the live demo
+    url: https://physical-match-assistant.streamlit.app/
+    about: Click through the app with the sample match before reporting a problem.
+  - name: Soccer Science Mentor
+    url: https://soccersciencementor.com
+    about: Courses and professional development for football performance practitioners.

@@ -1,0 +1,67 @@
+name: Bug report
+description: Something in the app or the course notebooks broke or gave a wrong result.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please don't attach real player data or club footage.** Issues are public. If the bug only shows with your own data, try to reproduce it with the sample match (sidebar → Use sample data) and tell us if it doesn't happen there.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options:
+        - Loading GPS
+        - Video sync / frames / clips
+        - Peak spells and the main report
+        - Code efforts page
+        - Profiles page
+        - Players page
+        - Context page (Sportscode / Hudl / event data)
+        - PDF, highlight reel or video pack export
+        - AI notes
+        - Course notebook
+        - Installing or starting the app
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: Step by step, so someone else can make it happen again.
+      placeholder: |
+        1. Ticked "Use sample data"
+        2. Clicked Run analysis
+        3. Opened the Players page and picked Player 05
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message
+      description: Copy the red error box or the terminal output, if there was one.
+      render: text
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where were you running it?
+      options:
+        - On my own laptop (Windows)
+        - On my own laptop (Mac)
+        - On my own laptop (Linux)
+        - GitHub Codespaces
+        - The live demo (Streamlit Cloud)
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version (laptop only)
+      description: Run `python --version`
